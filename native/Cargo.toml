@@ -1,0 +1,45 @@
+[package]
+name = "agc-native"
+version = "0.1.0"
+edition = "2021"
+description = "Native MAVLink module for Airlogix Ground Control"
+authors = ["Airlogix <dev@airlogix.io>"]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# NAPI-RS for Node.js bindings
+napi = { version = "2", features = ["async", "napi8"] }
+napi-derive = "2"
+
+# Async runtime
+tokio = { version = "1", features = ["full"] }
+
+# MAVLink protocol
+mavlink = { git = "https://github.com/mavlink/rust-mavlink", features = ["ardupilotmega"] }
+
+# Serial port communication
+serialport = "4"
+
+# Error handling
+thiserror = "1"
+anyhow = "1"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Utilities
+parking_lot = "0.12"
+crossbeam-channel = "0.5"
+bytes = "1"
+uuid = { version = "1", features = ["v4"] }
+
+[build-dependencies]
+napi-build = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3

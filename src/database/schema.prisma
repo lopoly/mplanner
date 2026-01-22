@@ -1,0 +1,281 @@
+// Prisma schema for Airlogix Ground Control
+// This schema defines the local SQLite database structure
+// for storing missions, vehicles, flight logs, and settings.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// Vehicle Management
+// ============================================
+
+model Vehicle {
+  id              String   @id @default(uuid())
+  name            String
+  type            String   // COPTER, PLANE, ROVER, SUB
+  firmwareVersion String?
+  systemId        Int      @default(1)
+  componentId     Int      @default(1)
+  connectionUri   String
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  missions   Mission[]
+  flightLogs FlightLog[]
+  parameters VehicleParameter[]
+
+  @@map("vehicles")
+}
+
+model VehicleParameter {
+  id        String   @id @default(uuid())
+  vehicleId String
+  name      String
+  value     Float
+  type      Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@unique([vehicleId, name])
+  @@map("vehicle_parameters")
+}
+
+// ============================================
+// Mission Planning
+// ============================================
+
+model Mission {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  vehicleId   String?
+  status      String   @default("DRAFT") // DRAFT, READY, UPLOADED, COMPLETED, ABORTED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  vehicle     Vehicle?         @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  items       MissionItem[]
+  rallyPoints RallyPoint[]
+  geofence    Geofence?
+  compliance  ComplianceData?
+  flightLogs  FlightLog[]
+
+  @@map("missions")
+}
+
+model MissionItem {
+  id           String  @id @default(uuid())
+  missionId    String
+  seq          Int
+  command      Int     // MAV_CMD enum
+  frame        Int     // MAV_FRAME enum
+  param1       Float   @default(0)
+  param2       Float   @default(0)
+  param3       Float   @default(0)
+  param4       Float   @default(0)
+  latitude     Float
+  longitude    Float
+  altitude     Float
+  autocontinue Boolean @default(true)
+
+  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@unique([missionId, seq])
+  @@map("mission_items")
+}
+
+model RallyPoint {
+  id             String  @id @default(uuid())
+  missionId      String
+  name           String?
+  latitude       Float
+  longitude      Float
+  altitude       Float
+  isLandingPoint Boolean @default(false)
+
+  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@map("rally_points")
+}
+
+model Geofence {
+  id          String  @id @default(uuid())
+  missionId   String  @unique
+  name        String?
+  type        String  @default("INCLUSION") // INCLUSION, EXCLUSION
+  vertices    String  // JSON array of {lat, lon} objects
+  maxAltitude Float?
+  minAltitude Float?
+  enabled     Boolean @default(true)
+
+  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@map("geofences")
+}
+
+// ============================================
+// Compliance & Audit
+// ============================================
+
+model ComplianceData {
+  id                           String    @id @default(uuid())
+  missionId                    String    @unique
+  pilotId                      String?
+  pilotName                    String?
+  operatorId                   String?
+  preflightChecklistCompleted  Boolean   @default(false)
+  preflightChecklistTimestamp  DateTime?
+  preflightChecklistSignature  String?
+  remoteIdEnabled              Boolean   @default(false)
+  airspaceAuthorization        String?
+  airspaceAuthorizationExpiry  DateTime?
+  notes                        String?
+  createdAt                    DateTime  @default(now())
+  updatedAt                    DateTime  @updatedAt
+
+  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@map("compliance_data")
+}
+
+model PreflightChecklist {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  items       String   // JSON array of checklist items
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("preflight_checklists")
+}
+
+// ============================================
+// Flight Logging
+// ============================================
+
+model FlightLog {
+  id           String    @id @default(uuid())
+  vehicleId    String
+  missionId    String?
+  startTime    DateTime
+  endTime      DateTime?
+  duration     Int?      // Duration in seconds
+  maxAltitude  Float?
+  maxSpeed     Float?
+  totalDistance Float?
+  startLat     Float?
+  startLon     Float?
+  endLat       Float?
+  endLon       Float?
+  pilotName    String?
+  notes        String?
+  tlogPath     String?   // Path to MAVLink tlog file
+  createdAt    DateTime  @default(now())
+
+  vehicle      Vehicle          @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  mission      Mission?         @relation(fields: [missionId], references: [id], onDelete: SetNull)
+  events       FlightLogEvent[]
+  telemetry    TelemetryRecord[]
+
+  @@map("flight_logs")
+}
+
+model FlightLogEvent {
+  id          String   @id @default(uuid())
+  flightLogId String
+  timestamp   DateTime
+  type        String   // INFO, WARNING, ERROR, CRITICAL
+  message     String
+  data        String?  // JSON data
+
+  flightLog FlightLog @relation(fields: [flightLogId], references: [id], onDelete: Cascade)
+
+  @@map("flight_log_events")
+}
+
+model TelemetryRecord {
+  id          String   @id @default(uuid())
+  flightLogId String
+  timestamp   DateTime
+  latitude    Float
+  longitude   Float
+  altitudeMsl Float
+  altitudeAgl Float?
+  heading     Float?
+  groundspeed Float?
+  airspeed    Float?
+  climbRate   Float?
+  batteryVoltage Float?
+  batteryCurrent Float?
+  batteryRemaining Int?
+  gpsFixType  Int?
+  satellites  Int?
+
+  flightLog FlightLog @relation(fields: [flightLogId], references: [id], onDelete: Cascade)
+
+  @@index([flightLogId, timestamp])
+  @@map("telemetry_records")
+}
+
+// ============================================
+// Application Settings
+// ============================================
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
+}
+
+model RecentConnection {
+  id        String   @id @default(uuid())
+  uri       String   @unique
+  name      String?
+  lastUsed  DateTime @default(now())
+  useCount  Int      @default(1)
+
+  @@map("recent_connections")
+}
+
+// ============================================
+// Map & Terrain Data
+// ============================================
+
+model MapCache {
+  id        String   @id @default(uuid())
+  tileX     Int
+  tileY     Int
+  zoom      Int
+  styleId   String
+  data      Bytes
+  createdAt DateTime @default(now())
+  expiresAt DateTime?
+
+  @@unique([tileX, tileY, zoom, styleId])
+  @@map("map_cache")
+}
+
+model TerrainCache {
+  id        String   @id @default(uuid())
+  latitude  Float
+  longitude Float
+  elevation Float
+  source    String   @default("SRTM")
+  createdAt DateTime @default(now())
+
+  @@unique([latitude, longitude, source])
+  @@map("terrain_cache")
+}
