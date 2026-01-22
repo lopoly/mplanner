@@ -1,221 +1,476 @@
-# CLAUDE.md - AI Assistant Guide for mplanner
-
-This document provides guidance for AI assistants working on the mplanner repository.
+# CLAUDE.md - Airlogix Mission Planner
 
 ## Project Overview
 
-**Repository**: mplanner
-**Status**: New project (initial setup)
-**Last Updated**: 2026-01-22
+**Company:** Airlogix (airlogix.io)
+**Product:** Next-generation mission planner for ArduPilot firmware UAVs
+**Codename:** Airlogix Ground Control (AGC)
 
-### Purpose
+This is a cross-platform desktop application for planning, executing, and managing UAV missions. It targets commercial drone operators who need advanced capabilities beyond existing tools like Mission Planner or QGroundControl.
 
-This repository is being set up for development. The project purpose and detailed specifications should be added here once defined.
+---
 
-## Codebase Structure
+## Target Users
+
+- Commercial drone operators (surveying, inspection, agriculture, delivery)
+- Fleet managers overseeing multiple vehicles and pilots
+- Pilots executing complex multi-vehicle operations
+- Compliance officers needing audit trails and regulatory documentation
+
+---
+
+## Core Differentiators
+
+1. **Advanced Path Planning** - Terrain-following, multi-vehicle deconfliction, optimized survey patterns
+2. **Superior UX** - Modern interface, intuitive workflows, customizable layouts
+3. **Multi-Vehicle Coordination** - Simultaneous control and monitoring of drone swarms
+4. **Payload Integration** - First-class support for cameras, sensors, and custom payloads
+5. **Compliance-First Design** - Built-in Remote ID, UTM integration, audit logging
+
+---
+
+## Technology Stack
+
+### Frontend
+- **Electron** - Cross-platform desktop shell (Mac + Windows)
+- **React 18+** - UI framework with functional components and hooks
+- **TypeScript** - Strict mode enabled, no `any` types
+- **Zustand** - Lightweight state management
+- **React Query (TanStack Query)** - Server state and caching
+- **MapLibre GL JS** - Vector maps with offline support
+- **Tailwind CSS** - Utility-first styling
+- **Radix UI** - Accessible component primitives
+
+### Native Layer
+- **Rust** - Performance-critical modules compiled to native Node addon via NAPI-RS
+- **tokio** - Async runtime for concurrent connections
+- **mavlink crate** - MAVLink protocol parsing (github.com/mavlink/rust-mavlink)
+- **serialport** - Serial communication
+
+### Backend/Persistence
+- **SQLite** - Local database via better-sqlite3
+- **PostgreSQL** - Optional cloud sync for fleet management
+- **Prisma** - Database ORM and migrations
+
+### Build & Tooling
+- **Vite** - Frontend bundling
+- **electron-builder** - Application packaging
+- **pnpm** - Package manager
+- **Vitest** - Unit testing
+- **Playwright** - E2E testing
+
+---
+
+## Architecture
 
 ```
-mplanner/
-├── CLAUDE.md          # This file - AI assistant guidance
-└── .git/              # Git version control
+src/
+├── main/                    # Electron main process
+│   ├── index.ts            # Entry point
+│   ├── ipc/                # IPC handlers
+│   ├── windows/            # Window management
+│   └── services/           # Main process services
+│
+├── renderer/               # React application
+│   ├── App.tsx
+│   ├── components/         # Reusable UI components
+│   │   ├── common/        # Buttons, inputs, modals
+│   │   ├── map/           # Map and overlay components
+│   │   ├── telemetry/     # Instrument displays
+│   │   ├── mission/       # Mission planning UI
+│   │   ├── fleet/         # Fleet management UI
+│   │   └── video/         # Video feed components
+│   │
+│   ├── features/          # Feature modules (colocated logic)
+│   │   ├── mission-planner/
+│   │   ├── vehicle-connection/
+│   │   ├── fleet-management/
+│   │   ├── compliance/
+│   │   └── settings/
+│   │
+│   ├── hooks/             # Custom React hooks
+│   ├── stores/            # Zustand stores
+│   ├── lib/               # Utilities and helpers
+│   └── types/             # TypeScript type definitions
+│
+├── native/                # Rust native modules
+│   ├── src/
+│   │   ├── lib.rs        # NAPI-RS exports
+│   │   ├── mavlink/      # MAVLink protocol handling
+│   │   ├── vehicle/      # Vehicle state management
+│   │   ├── connection/   # Serial/UDP/TCP connections
+│   │   ├── path/         # Path planning algorithms
+│   │   └── geofence/     # Geofence calculations
+│   │
+│   ├── Cargo.toml
+│   └── build.rs
+│
+├── shared/               # Shared between main/renderer
+│   ├── constants.ts
+│   ├── types.ts
+│   └── ipc-channels.ts
+│
+└── database/
+    ├── schema.prisma
+    └── migrations/
 ```
 
-*Note: Update this section as the project structure evolves.*
+---
 
-### Planned Structure (Template)
+## Key Data Models
 
-Typical project structures to consider:
-
+### Vehicle
+```typescript
+interface Vehicle {
+  id: string;
+  name: string;
+  type: VehicleType; // COPTER, PLANE, ROVER, SUB
+  firmwareVersion: string;
+  systemId: number;
+  componentId: number;
+  connectionUri: string; // e.g., "serial:///dev/ttyUSB0:57600" or "udp://192.168.1.10:14550"
+  status: ConnectionStatus;
+  lastSeen: Date;
+  parameters: Map<string, ParameterValue>;
+  capabilities: VehicleCapabilities;
+}
 ```
-mplanner/
-├── src/               # Source code
-│   ├── components/    # UI components (if frontend)
-│   ├── services/      # Business logic services
-│   ├── utils/         # Utility functions
-│   └── types/         # Type definitions
-├── tests/             # Test files
-├── docs/              # Documentation
-├── config/            # Configuration files
-└── scripts/           # Build/deployment scripts
+
+### Mission
+```typescript
+interface Mission {
+  id: string;
+  name: string;
+  description?: string;
+  vehicleId?: string;
+  items: MissionItem[];
+  geofence?: Geofence;
+  rallyPoints: RallyPoint[];
+  createdAt: Date;
+  updatedAt: Date;
+  status: MissionStatus;
+  complianceData?: ComplianceMetadata;
+}
+
+interface MissionItem {
+  seq: number;
+  command: MAVCmd;
+  frame: MAVFrame;
+  param1: number;
+  param2: number;
+  param3: number;
+  param4: number;
+  latitude: number;
+  longitude: number;
+  altitude: number;
+  autocontinue: boolean;
+}
 ```
 
-## Development Workflow
+### Telemetry
+```typescript
+interface VehicleTelemetry {
+  timestamp: number;
+  position: {
+    lat: number;
+    lon: number;
+    altMSL: number;
+    altAGL: number;
+  };
+  attitude: {
+    roll: number;
+    pitch: number;
+    yaw: number;
+  };
+  velocity: {
+    groundspeed: number;
+    airspeed: number;
+    climbRate: number;
+  };
+  battery: {
+    voltage: number;
+    current: number;
+    remaining: number;
+  };
+  gps: {
+    fixType: GPSFixType;
+    satellites: number;
+    hdop: number;
+  };
+  flightMode: string;
+  armed: boolean;
+  systemStatus: MAVState;
+}
+```
 
-### Branch Strategy
+---
 
-- **Main branch**: Production-ready code
-- **Feature branches**: Use `feature/<description>` naming
-- **Bug fixes**: Use `fix/<description>` naming
-- **Claude branches**: AI-assisted work uses `claude/` prefix
+## MAVLink Integration
 
-### Commit Guidelines
+### Supported Message Types (Priority)
 
-1. Write clear, descriptive commit messages
-2. Use conventional commit format when possible:
-   - `feat:` for new features
-   - `fix:` for bug fixes
-   - `docs:` for documentation changes
-   - `refactor:` for code refactoring
-   - `test:` for test additions/changes
-   - `chore:` for maintenance tasks
+**Incoming (Vehicle -> GCS):**
+- HEARTBEAT - Connection status, vehicle type, flight mode
+- GLOBAL_POSITION_INT - Position telemetry
+- ATTITUDE - Orientation
+- VFR_HUD - Flight instruments
+- SYS_STATUS - Battery, sensors
+- GPS_RAW_INT - GPS quality
+- MISSION_CURRENT - Active waypoint
+- MISSION_ITEM_REACHED - Waypoint completion
+- STATUSTEXT - Vehicle messages
+- PARAM_VALUE - Parameter responses
+- COMMAND_ACK - Command confirmations
 
-3. Keep commits focused and atomic
+**Outgoing (GCS -> Vehicle):**
+- HEARTBEAT - GCS heartbeat
+- COMMAND_LONG - Commands (arm, takeoff, RTL, etc.)
+- MISSION_COUNT, MISSION_ITEM_INT - Mission upload
+- MISSION_REQUEST_LIST, MISSION_REQUEST_INT - Mission download
+- PARAM_REQUEST_LIST, PARAM_SET - Parameter management
+- SET_MODE - Flight mode changes
 
-### Code Review Process
+### Connection Types
+- **Serial** - Direct USB/radio connection
+- **UDP** - Network connection (companion computer, SITL)
+- **TCP** - Network connection (some telemetry radios)
 
-- All changes should be reviewed before merging to main
-- Ensure tests pass before requesting review
-- Address review feedback promptly
+### MAVLink 2 Features to Support
+- Message signing for security
+- Message extensions
+- Empty-byte payload truncation
 
-## Coding Conventions
+---
 
-### General Principles
+## Compliance Requirements
 
-1. **Readability**: Write clear, self-documenting code
-2. **Simplicity**: Prefer simple solutions over complex ones
-3. **Consistency**: Follow established patterns in the codebase
-4. **Testing**: Write tests for new functionality
+### Remote ID (ASTM F3411 / FAA Part 89)
+- Display broadcast Remote ID data from nearby aircraft
+- Generate operator ID for controlled aircraft
+- Log Remote ID compliance data
 
-### Code Style
+### Flight Logging
+- Automatic flight log generation on arm/disarm
+- Export formats: KML, CSV, MAVLink tlog, custom JSON
+- Include: flight path, telemetry, events, pilot info
 
-*Add language-specific style guides here as the tech stack is defined.*
+### Pre-flight Checklists
+- Configurable checklist templates
+- Required sign-off before mission start
+- Stored with audit trail
 
-Example sections to include:
-- Naming conventions (variables, functions, classes, files)
-- Formatting rules (indentation, line length, etc.)
-- Import organization
-- Error handling patterns
-- Documentation requirements
+### Airspace Integration
+- Display controlled airspace (from FAA/local authority data)
+- LAANC authorization workflow (future)
+- UTM service provider integration hooks
 
-## Testing
+---
 
-### Test Structure
+## UI/UX Guidelines
 
-*Define testing approach here.*
+### Design Principles
+1. **Information Density** - Show critical data at a glance without clutter
+2. **Progressive Disclosure** - Advanced features available but not overwhelming
+3. **Keyboard-First** - Power users can operate entirely via keyboard
+4. **Dark Mode Default** - Reduce eye strain in field conditions
+5. **Responsive Panels** - Resizable, dockable panels for custom layouts
 
-Common patterns:
-- Unit tests for individual functions/components
-- Integration tests for service interactions
-- End-to-end tests for critical user flows
+### Color Coding Standards
+- Green - Normal, safe, armed-ready
+- Yellow - Warning, attention needed
+- Red - Critical, error, danger
+- Blue - Informational, selected
+- Gray - Inactive, disabled
 
-### Running Tests
+### Map Conventions
+- Vehicle icons show heading
+- Waypoints numbered sequentially
+- Survey areas show coverage pattern
+- Geofences shown as semi-transparent overlays
+- No-fly zones in red hatching
+
+---
+
+## Development Commands
 
 ```bash
-# Add test commands here once defined
-# Example:
-# npm test
-# pytest
-# go test ./...
+# Install dependencies
+pnpm install
+
+# Development mode (hot reload)
+pnpm dev
+
+# Build Rust native module
+pnpm build:native
+
+# Build application
+pnpm build
+
+# Package for distribution
+pnpm package
+
+# Run tests
+pnpm test
+
+# Run E2E tests
+pnpm test:e2e
+
+# Lint and format
+pnpm lint
+pnpm format
+
+# Type check
+pnpm typecheck
 ```
 
-## Build & Deployment
+---
 
-### Build Commands
+## Environment Variables
 
-```bash
-# Add build commands here once defined
+```env
+# Development
+VITE_MAP_STYLE_URL=       # MapLibre style URL
+VITE_ELEVATION_API_URL=   # Terrain elevation service
+
+# Optional cloud services
+DATABASE_URL=             # PostgreSQL connection (if using cloud sync)
+LAANC_API_KEY=           # Airspace authorization API
+REMOTE_ID_SERVICE_URL=   # Remote ID network service
 ```
 
-### Environment Setup
+---
 
-*Add environment setup instructions here.*
+## Testing Strategy
 
-Required tools:
-- [ ] Define required tools and versions
+### Unit Tests (Vitest)
+- Pure functions and utilities
+- Zustand store logic
+- Mission planning algorithms
+- MAVLink message parsing
 
-Environment variables:
-- [ ] Document required environment variables
+### Integration Tests
+- IPC communication between main/renderer
+- Database operations
+- Rust native module bindings
 
-## Dependencies
+### E2E Tests (Playwright)
+- Mission planning workflows
+- Vehicle connection flow
+- Settings and configuration
 
-*List key dependencies and their purposes here.*
+### SITL Testing
+- Use ArduPilot SITL for realistic vehicle simulation
+- Docker container with pre-configured SITL
+- Automated test scenarios
 
-### Adding Dependencies
+---
 
-When adding new dependencies:
-1. Verify the package is actively maintained
-2. Check for security vulnerabilities
-3. Consider bundle size impact (for frontend)
-4. Document why the dependency is needed
+## Code Style & Conventions
 
-## Common Tasks
+### TypeScript
+- Strict mode enabled
+- No `any` types - use `unknown` and type guards
+- Prefer interfaces over type aliases for object shapes
+- Use barrel exports (index.ts) for public module APIs
 
-### Setting Up the Project
+### React
+- Functional components only
+- Custom hooks for reusable logic
+- Colocate tests with components (`Component.test.tsx`)
+- Use React.memo() sparingly and intentionally
 
-```bash
-# Clone the repository
-git clone <repository-url>
-cd mplanner
+### Rust
+- Follow Rust API guidelines
+- Use `thiserror` for error types
+- Comprehensive error handling - no unwrap() in library code
+- Document public APIs with rustdoc
 
-# Install dependencies (add actual commands)
-# npm install / pip install -r requirements.txt / etc.
-```
+### Git
+- Conventional commits (feat:, fix:, docs:, refactor:, etc.)
+- Feature branches from `develop`
+- PR reviews required for `main` and `develop`
 
-### Running Locally
+---
 
-```bash
-# Add local development commands here
-```
+## Performance Targets
 
-### Debugging
+- **Startup time:** < 3 seconds to usable UI
+- **Telemetry latency:** < 50ms from vehicle to display
+- **Map rendering:** 60fps during mission planning
+- **Memory usage:** < 500MB typical, < 1GB with video
+- **Connection capacity:** 10+ simultaneous vehicles
 
-*Add debugging tips and common issues here.*
+---
+
+## Security Considerations
+
+- MAVLink 2 signing for authenticated connections
+- Encrypted local database for sensitive data
+- No credentials stored in plaintext
+- Audit logging for compliance-critical actions
+- Input validation on all mission parameters
+
+---
+
+## Future Considerations (Not in Initial Scope)
+
+- Cloud-based fleet management dashboard
+- Mobile companion app
+- AI-powered anomaly detection
+- Automated mission optimization
+- Integration with specific payload SDKs
+- Multi-operator coordination
+
+---
 
 ## AI Assistant Guidelines
 
 ### When Working on This Repository
 
 1. **Read before writing**: Always read relevant files before making changes
-2. **Understand context**: Check related files and tests before modifications
-3. **Minimal changes**: Make focused changes that address the specific task
-4. **Preserve style**: Match existing code patterns and formatting
-5. **Test changes**: Run tests to verify changes don't break functionality
+2. **Understand MAVLink context**: Reference MAVLink documentation when working on protocol code
+3. **Safety-critical awareness**: UAV control software has real-world consequences - be extra careful
+4. **Minimal changes**: Make focused changes that address the specific task
+5. **Preserve patterns**: Match existing code patterns and formatting
+6. **Test thoroughly**: Run tests to verify changes don't break functionality
 
 ### Things to Avoid
 
 - Don't add unnecessary dependencies
-- Don't introduce security vulnerabilities
-- Don't over-engineer solutions
-- Don't change unrelated code unless necessary
-- Don't skip error handling for edge cases
+- Don't introduce security vulnerabilities (especially in connection handling)
+- Don't use `any` types in TypeScript
+- Don't use `unwrap()` in Rust library code
+- Don't skip error handling - UAV software must be robust
+- Don't change MAVLink message handling without understanding the protocol
 
-### Common Patterns
+### Critical Safety Notes
 
-*Add project-specific patterns here as they emerge.*
+- Vehicle arming/disarming commands must have explicit user confirmation
+- Geofence violations should trigger immediate warnings
+- Never auto-execute commands that could cause vehicle movement
+- Always validate mission parameters before upload
 
-## Architecture Decisions
+---
 
-*Document significant architecture decisions here using ADR format:*
+## Resources
 
-### ADR Template
+### ArduPilot Documentation
+- https://ardupilot.org/dev/
+- https://mavlink.io/en/
 
-```markdown
-### ADR-001: [Decision Title]
+### MAVLink Message Reference
+- https://mavlink.io/en/messages/common.html
+- https://mavlink.io/en/messages/ardupilotmega.html
 
-**Status**: Proposed | Accepted | Deprecated | Superseded
+### Regulatory
+- FAA Remote ID: https://www.faa.gov/uas/getting_started/remote_id
+- ASTM F3411: Remote ID standard specification
 
-**Context**: What is the issue that we're seeing that is motivating this decision?
+---
 
-**Decision**: What is the change that we're proposing/doing?
+## Contact
 
-**Consequences**: What becomes easier or more difficult to do because of this change?
-```
-
-## Troubleshooting
-
-### Common Issues
-
-*Add common issues and solutions here as they're discovered.*
-
-### Getting Help
-
-- Check existing documentation
-- Review related tests for usage examples
-- Look at similar implementations in the codebase
-
-## References
-
-*Add links to relevant documentation, design docs, or external resources.*
+Questions about this project should be directed to the Airlogix development team.
 
 ---
 
@@ -223,8 +478,5 @@ cd mplanner
 
 | Date | Description | Author |
 |------|-------------|--------|
+| 2026-01-22 | Updated with full Airlogix Mission Planner specification | AI Assistant |
 | 2026-01-22 | Initial CLAUDE.md created | AI Assistant |
-
----
-
-*This document should be updated as the project evolves. Keep it current with the actual state of the codebase.*
