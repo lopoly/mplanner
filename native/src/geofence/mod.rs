@@ -7,7 +7,7 @@ use crate::path::GeoPoint;
 
 /// Geofence type
 #[napi(string_enum)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum GeofenceType {
     /// Inclusion fence - vehicle must stay inside
     Inclusion,
@@ -17,7 +17,7 @@ pub enum GeofenceType {
 
 /// Geofence violation type
 #[napi(string_enum)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum ViolationType {
     /// No violation
     None,

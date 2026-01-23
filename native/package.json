@@ -1,0 +1,16 @@
+{
+  "name": "agc-native",
+  "version": "0.1.0",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "napi": {
+    "name": "agc-native",
+    "triples": {
+      "defaults": true,
+      "additional": []
+    }
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^2.18.0"
+  }
+}

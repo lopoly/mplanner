@@ -4,8 +4,8 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 
 /// MAVLink message types we handle
-#[napi(string_enum)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[napi]
+#[derive(Debug, PartialEq, Eq)]
 pub enum MavMessageType {
     /// Heartbeat message
     Heartbeat,
@@ -41,7 +41,7 @@ pub enum MavMessageType {
 
 /// MAVLink command types
 #[napi]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum MavCommand {
     /// Arm/disarm vehicle
     ComponentArmDisarm = 400,

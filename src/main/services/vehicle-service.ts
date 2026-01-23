@@ -4,6 +4,7 @@
  */
 
 import { BrowserWindow } from 'electron';
+import { MissionStatus } from '@shared/types';
 import { EventEmitter } from 'events';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -197,7 +198,7 @@ class VehicleService extends EventEmitter {
       rallyPoints: [],
       createdAt: new Date(),
       updatedAt: new Date(),
-      status: 'DRAFT' as const,
+      status: MissionStatus.DRAFT,
     };
   }
 

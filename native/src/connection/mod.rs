@@ -36,7 +36,7 @@ pub enum ConnectionError {
 
 /// Connection protocol type
 #[napi(string_enum)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum ConnectionProtocol {
     /// Serial connection (USB/Radio)
     Serial,
@@ -60,7 +60,7 @@ pub struct ConnectionConfig {
 
 /// Connection state
 #[napi(string_enum)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum ConnectionState {
     /// Not connected
     Disconnected,

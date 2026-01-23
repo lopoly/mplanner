@@ -3,8 +3,14 @@
   "compilerOptions": {
     "module": "CommonJS",
     "moduleResolution": "node",
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
     "outDir": "dist/main",
-    "noEmit": false
+    "noEmit": false,
+    "baseUrl": ".",
+    "paths": {
+      "@shared/*": ["src/shared/*"]
+    }
   },
   "include": ["src/main/**/*", "src/shared/**/*"]
 }

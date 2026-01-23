@@ -8,7 +8,7 @@ use tokio::sync::RwLock;
 
 /// Vehicle type enumeration
 #[napi(string_enum)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub enum VehicleType {
     /// Multicopter (quadcopter, hexacopter, etc.)
     Copter,
@@ -24,7 +24,7 @@ pub enum VehicleType {
 
 /// Vehicle arm state
 #[napi(string_enum)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum ArmState {
     /// Vehicle is disarmed
     Disarmed,
